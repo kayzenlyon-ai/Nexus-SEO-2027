@@ -1,0 +1,152 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: /users/{userId}
+    // Document ID: userId (UID from Auth)
+    // Fields:
+    //   - uid: string (required, immutable) - Firebase Auth UID
+    //   - email: string (required, format: email) - User email
+    //   - displayName: string (optional) - User name
+    //   - photoURL: string (optional, format: url) - User photo
+    //   - role: string (required, enum: ['admin', 'client']) - User role
+    //   - createdAt: timestamp (optional) - Creation date
+    //
+    // Collection: /projects/{projectId}
+    // Document ID: auto-generated
+    // Fields:
+    //   - ownerId: string (required, immutable) - UID of the project owner
+    //   - name: string (required, size < 100) - Project name
+    //   - url: string (required, format: url) - Website URL
+    //   - createdAt: timestamp (required, immutable) - Creation date
+    //   - lastAuditAt: timestamp (optional) - Last audit date
+    //
+    // Collection: /projects/{projectId}/audits/{auditId}
+    // Document ID: auto-generated
+    // Fields:
+    //   - projectId: string (required, immutable) - Parent project ID
+    //   - score: number (required, range: 0-100) - Audit score
+    //   - pagesCrawled: int (required, positive) - Number of pages
+    //   - errors: int (required, positive) - Number of errors
+    //   - warnings: int (required, positive) - Number of warnings
+    //   - results: map (optional) - Detailed results
+    //   - createdAt: timestamp (required, immutable) - Creation date
+    //
+    // Collection: /projects/{projectId}/geo_scores/{scoreId}
+    // Document ID: auto-generated
+    // Fields:
+    //   - projectId: string (required, immutable) - Parent project ID
+    //   - brandName: string (required, size < 100) - Brand name
+    //   - visibilityScore: number (required, range: 0-100) - GEO score
+    //   - sentiment: string (required, enum: ['positive', 'neutral', 'negative']) - Sentiment
+    //   - mentions: list (optional, max size: 50) - Mentions in LLMs
+    //   - createdAt: timestamp (required, immutable) - Creation date
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "skyymar69@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUrl(url) {
+      return url is string && (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return hasOnlyAllowedFields(['uid', 'email', 'displayName', 'photoURL', 'role', 'createdAt']) &&
+             data.uid == request.auth.uid &&
+             isValidEmail(data.email) &&
+             data.role in ['admin', 'client'] &&
+             (data.role == 'admin' ? isAdmin() : true);
+    }
+
+    function isValidProject(data) {
+      return hasOnlyAllowedFields(['ownerId', 'name', 'url', 'createdAt', 'lastAuditAt']) &&
+             data.ownerId == request.auth.uid &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             isValidUrl(data.url);
+    }
+
+    function isValidAudit(data) {
+      return hasOnlyAllowedFields(['projectId', 'score', 'pagesCrawled', 'errors', 'warnings', 'results', 'createdAt']) &&
+             data.score is number && data.score >= 0 && data.score <= 100 &&
+             data.pagesCrawled is int && data.pagesCrawled >= 0 &&
+             data.errors is int && data.errors >= 0 &&
+             data.warnings is int && data.warnings >= 0;
+    }
+
+    function isValidGeoScore(data) {
+      return hasOnlyAllowedFields(['projectId', 'brandName', 'visibilityScore', 'sentiment', 'mentions', 'createdAt']) &&
+             data.brandName is string && data.brandName.size() > 0 && data.brandName.size() < 100 &&
+             data.visibilityScore is number && data.visibilityScore >= 0 && data.visibilityScore <= 100 &&
+             data.sentiment in ['positive', 'neutral', 'negative'];
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if isOwner(userId) && isValidUser(request.resource.data) && 
+                    request.resource.data.role == resource.data.role; // Role immutable for self
+    }
+
+    match /projects/{projectId} {
+      allow read: if isAuthenticated() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated() && isValidProject(request.resource.data);
+      allow update: if isAuthenticated() && (resource.data.ownerId == request.auth.uid || isAdmin()) && 
+                    isValidProject(request.resource.data) &&
+                    request.resource.data.ownerId == resource.data.ownerId &&
+                    request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAuthenticated() && (resource.data.ownerId == request.auth.uid || isAdmin());
+
+      match /audits/{auditId} {
+        allow read: if isAuthenticated() && (get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isAuthenticated() && (get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid || isAdmin()) &&
+                      isValidAudit(request.resource.data);
+      }
+
+      match /geo_scores/{scoreId} {
+        allow read: if isAuthenticated() && (get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isAuthenticated() && (get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid || isAdmin()) &&
+                      isValidGeoScore(request.resource.data);
+      }
+    }
+  }
+}

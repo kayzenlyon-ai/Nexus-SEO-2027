@@ -1,0 +1,79 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile and settings",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "client"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "A website or brand being tracked",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "name": { "type": "string" },
+        "url": { "type": "string", "format": "uri" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "lastAuditAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "url"]
+    },
+    "Audit": {
+      "title": "Audit",
+      "description": "Technical SEO audit results",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string" },
+        "score": { "type": "number" },
+        "pagesCrawled": { "type": "integer" },
+        "errors": { "type": "integer" },
+        "warnings": { "type": "integer" },
+        "results": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "score", "createdAt"]
+    },
+    "GeoScore": {
+      "title": "GeoScore",
+      "description": "Brand visibility in LLMs (Generative Engine Optimization)",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string" },
+        "brandName": { "type": "string" },
+        "visibilityScore": { "type": "number" },
+        "sentiment": { "type": "string" },
+        "mentions": { "type": "array", "items": { "type": "object" } },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "brandName", "visibilityScore", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/projects/{projectId}": {
+      "schema": "Project",
+      "description": "User projects"
+    },
+    "/projects/{projectId}/audits/{auditId}": {
+      "schema": "Audit",
+      "description": "Technical audits for a project"
+    },
+    "/projects/{projectId}/geo_scores/{scoreId}": {
+      "schema": "GeoScore",
+      "description": "GEO tracking for a project"
+    }
+  }
+}

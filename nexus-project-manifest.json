@@ -1,0 +1,60 @@
+{
+  "project": {
+    "name": "NEXUS SEO",
+    "version": "1.0.0-MVP",
+    "vision": "All-in-One SaaS combining Classic SEO and Generative Engine Optimization (GEO).",
+    "target_market": "French Digital Agencies & SEO Professionals",
+    "usp": "Dominate the search of tomorrow: Don't just be indexed by Google, be cited by AI."
+  },
+  "architecture": {
+    "frontend": "React 18, Vite, Tailwind CSS (Dark Luxury Theme)",
+    "backend": "Firebase (Firestore, Auth)",
+    "ai_engine": "Google Gemini 1.5 Pro via @google/genai",
+    "styling": "Tailwind CSS utility classes with custom theme configuration"
+  },
+  "file_structure": {
+    "src": {
+      "components": [
+        "Layout.tsx",
+        "Navbar.tsx",
+        "Sidebar.tsx",
+        "ErrorBoundary.tsx",
+        "SEO.tsx",
+        "CustomCursor.tsx",
+        "ToolInfo.tsx"
+      ],
+      "contexts": [
+        "AuthContext.tsx"
+      ],
+      "pages": [
+        "Home.tsx",
+        "Dashboard.tsx",
+        "BrandRadar.tsx (GEO Engine)",
+        "Audit.tsx",
+        "Crawler.tsx",
+        "AIContentHelper.tsx",
+        "Pricing.tsx",
+        "NotFound.tsx"
+      ],
+      "services": [
+        "geoService.ts"
+      ],
+      "firebase.ts": "Firebase initialization and auth helpers",
+      "index.css": "Global styles and Dark Luxury theme"
+    },
+    "root": [
+      "package.json",
+      "firebase-blueprint.json",
+      "firestore.rules",
+      "metadata.json",
+      "nexus-project-manifest.json"
+    ]
+  },
+  "roadmap": {
+    "Phase 1": "Foundations & Architecture (Completed)",
+    "Phase 2": "GEO Engine & Brand Radar (In Progress)",
+    "Phase 3": "Technical SEO Crawler (Upcoming)",
+    "Phase 4": "Semantic Content Helper (Upcoming)",
+    "Phase 5": "Reporting & Agency Dashboard (Upcoming)"
+  }
+}
